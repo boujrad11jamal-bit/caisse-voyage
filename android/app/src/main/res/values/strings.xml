@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Caisse Voyage</string>
+    <string name="title_activity_main">Caisse Voyage</string>
+    <string name="package_name">com.caissevoyage.app</string>
+    <string name="custom_url_scheme">com.caissevoyage.app</string>
+</resources>

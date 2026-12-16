@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caisse Voyage</title>
+<meta name="theme-color" content="#1f6feb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caisse Voyage">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ACCUEIL -->
+<div id="home" class="screen">
+  <div class="home-card">
+    <img src="icons/icon-192.png" alt="" width="72" height="72">
+    <h1>Caisse Voyage</h1>
+    <p class="muted">Les dépenses d'un groupe en voyage, partagées entre tous.</p>
+    <div id="demoBanner" class="warn" hidden>Mode démo : la base commune n'est pas encore configurée, les données restent sur cet appareil.</div>
+
+    <h3>Créer un voyage</h3>
+    <div class="row col">
+      <input id="h-nom" placeholder="Nom du voyage (ex. Marrakech 2026)">
+      <button class="b" id="btnCreate">Créer le voyage</button>
+    </div>
+    <div id="homeMsg" class="warn" hidden></div>
+
+    <h3>Rejoindre un voyage</h3>
+    <div class="row col">
+      <input id="h-code" placeholder="Code reçu (ex. K7M2-P9QX-TA)" autocapitalize="characters">
+      <button class="s" id="btnJoin">Rejoindre</button>
+    </div>
+
+    <div id="recent"></div>
+    <div id="installHint" class="box muted" hidden></div>
+    <p class="muted small" id="dbStatus"></p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="screen" hidden>
+<header>
+  <div class="hd">
+    <button class="s small" id="btnBack" title="Mes voyages">‹ Voyages</button>
+    <div class="ht">
+      <h1 id="hTitle">Voyage</h1>
+      <div class="sub" id="hSub"></div>
+    </div>
+    <button class="b small" id="btnShare">Inviter</button>
+  </div>
+  <div class="me" id="meBar"></div>
+</header>
+<nav id="nav"></nav>
+<main>
+
+<section class="tab" id="t-depenses">
+  <div class="row">
+    <label class="grow">Feuille de<select id="d-feuille"></select></label>
+  </div>
+  <div class="box" id="d-form">
+    <div class="grid">
+      <label>Date<input id="d-date" type="date"></label>
+      <label>Montant<input id="d-montant" type="number" inputmode="decimal" step="0.01" min="0"></label>
+      <label class="span2">Description<input id="d-desc" placeholder="Restaurant, essence, hôtel…"></label>
+      <label>Catégorie<select id="d-cat"><option>Hébergement</option><option>Transport</option><option>Carburant</option><option>Repas</option><option>Courses</option><option>Activités</option><option>Autre</option></select></label>
+      <label>Payé avec<select id="d-paye"></select></label>
+    </div>
+    <button class="b full" id="btnAddDep">Ajouter la dépense</button>
+    <p class="muted small">Chaque dépense est partagée à parts égales entre tous les participants. Payée de sa poche, elle compte comme une avance.</p>
+  </div>
+  <div id="tblDep"></div>
+</section>
+
+<section class="tab" id="t-bilan">
+  <div id="bilanWarn"></div>
+  <div class="kpis" id="bilanKpis"></div>
+  <h3>Qui doit payer qui</h3>
+  <div class="box" id="transfers"></div>
+  <h3>Par groupe (personne payante)</h3>
+  <div class="scroll"><table id="tblGroups"></table></div>
+  <h3>Par personne</h3>
+  <div class="scroll"><table id="tblPersons"></table></div>
+  <h3>Par catégorie</h3>
+  <div class="scroll"><table id="tblCats"></table></div>
+  <div class="row"><button class="s" onclick="window.print()">Imprimer le bilan</button></div>
+</section>
+
+<section class="tab" id="t-caisse">
+  <div class="kpis" id="caisseKpis"></div>
+  <h3>Cotisations des personnes payantes</h3>
+  <div class="box">
+    <div class="grid">
+      <label>Personne payante<select id="c-payeur"></select></label>
+      <label>Montant<input id="c-montant" type="number" inputmode="decimal" step="0.01" min="0"></label>
+      <label>Date<input id="c-date" type="date"></label>
+    </div>
+    <div class="row">
+      <button class="b" id="btnAddCot">Ajouter</button>
+      <button class="s" id="btnAllCot">Cotisation X pour chaque payeur manquant</button>
+    </div>
+  </div>
+  <div id="tblCotis"></div>
+
+  <h3>Avances et retraits</h3>
+  <p class="muted small">« Versement à la caisse » : quelqu'un remet de l'argent dans la caisse. « Retrait » : la caisse donne du liquide à quelqu'un.</p>
+  <div class="box">
+    <div class="grid">
+      <label>Personne<select id="a-person"></select></label>
+      <label>Sens<select id="a-sens"><option value="in">Versement à la caisse</option><option value="out">Retrait de la caisse</option></select></label>
+      <label>Montant<input id="a-montant" type="number" inputmode="decimal" step="0.01" min="0"></label>
+      <label>Date<input id="a-date" type="date"></label>
+      <label class="span2">Note<input id="a-note" placeholder="facultatif"></label>
+    </div>
+    <button class="b" id="btnAddAv">Ajouter</button>
+  </div>
+  <div id="tblAvances"></div>
+</section>
+
+<section class="tab" id="t-participants">
+  <p class="muted small">Chaque participant est rattaché à une personne payante. Un groupe = la personne payante + ses rattachés.</p>
+  <div class="box">
+    <div class="grid">
+      <label class="span2">Nom<input id="p-nom" placeholder="Prénom"></label>
+      <label>Statut<select id="p-payeur"><option value="non">Rattachée à…</option><option value="oui">Personne payante</option></select></label>
+      <label id="p-rattache-wrap">Rattachée à<select id="p-rattache"></select></label>
+    </div>
+    <button class="b" id="btnAddPerson">Ajouter</button>
+  </div>
+  <div id="tblPeople"></div>
+</section>
+
+<section class="tab" id="t-voyage">
+  <div class="grid">
+    <label class="span2">Nom du voyage<input id="v-nom"></label>
+    <label>Départ<input id="v-debut" type="date"></label>
+    <label>Retour<input id="v-fin" type="date"></label>
+    <label>Cotisation par payeur (X)<input id="v-cotis" type="number" inputmode="decimal" step="0.01" min="0"></label>
+    <label>Devise<input id="v-devise" placeholder="€"></label>
+    <label class="span2">Trajet / itinéraire<textarea id="v-trajet" placeholder="Casablanca → Marrakech → Essaouira"></textarea></label>
+  </div>
+  <div class="box">
+    <div class="muted small">Code du voyage</div>
+    <div class="code" id="v-code"></div>
+    <p class="muted small">Toute personne qui a ce code ou le lien d'invitation peut voir et saisir les dépenses du voyage.</p>
+  </div>
+  <h3>Comment le calcul fonctionne</h3>
+  <ol class="small">
+    <li>Le total des dépenses est divisé à parts égales entre tous les participants.</li>
+    <li>Part d'un groupe = part par personne × nombre de membres.</li>
+    <li>Déjà mis par le groupe = cotisation du payeur + achats payés de leur poche + versements à la caisse − retraits de la caisse.</li>
+    <li>Solde = déjà mis − part. Positif : le groupe reçoit. Négatif : le payeur paie.</li>
+    <li>La caisse rend d'abord ce qui lui reste, puis les payeurs en négatif paient ceux en positif.</li>
+  </ol>
+  <div class="row"><button class="s" id="btnExport">Exporter une sauvegarde</button></div>
+</section>
+
+</main>
+</div>
+
+<div id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
