@@ -2,7 +2,7 @@ import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
 const VERSION = '6';
-const PUBLIC_URL = 'https://kaleidoscopic-dango-07497c.netlify.app/';
+const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['participants','Participants'],['voyage','Voyage']];
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
