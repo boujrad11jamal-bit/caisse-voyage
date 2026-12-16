@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '4';
+const VERSION = '5';
 const PUBLIC_URL = 'https://kaleidoscopic-dango-07497c.netlify.app/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['participants','Participants'],['voyage','Voyage']];
@@ -109,7 +109,7 @@ $('btnCreate').onclick = () => busy($('btnCreate'), 'Création…', async () => 
   const nom = val('h-nom'); if (!nom) return homeMsg('Donnez un nom au voyage.');
   const c = newCode();
   try { await withTimeout(store.create(c, { nom, debut:'', fin:'', trajet:'', cotisation:'', devise:'€' }), 25000); }
-  catch(e) { console.error(e); return homeMsg(explain(e)); }
+  catch(e) { console.error(e); return homeMsg(dbProblem() || explain(e)); }
   homeMsg('');
   $('h-nom').value = '';
   remember(c, nom);
@@ -123,6 +123,7 @@ function explain(e){
   if (c === 'not-found' || c === 'failed-precondition') return "La base Firestore est introuvable : vérifiez qu'elle est bien créée dans la console Firebase.";
   return 'Erreur : ' + c;
 }
+function dbProblem(){ const d = store.diag; if (!d || d.status === 'ok' || d.status === 'checking') return ''; return $('dbStatus').innerText; }
 function homeMsg(m){ $('homeMsg').hidden = !m; $('homeMsg').textContent = m || ''; if (m) toast(m); }
 const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
 async function busy(btn, label, fn){ const t = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn(); } finally { btn.disabled = false; btn.textContent = t; } }
@@ -133,7 +134,7 @@ $('btnJoin').onclick = () => busy($('btnJoin'), 'Recherche…', async () => {
   if (c.length < 10) return homeMsg('Code incomplet : il fait 10 caractères.');
   let ok = false;
   try { ok = await withTimeout(store.exists(c), 25000); }
-  catch(e) { console.error(e); return homeMsg(explain(e)); }
+  catch(e) { console.error(e); return homeMsg(dbProblem() || explain(e)); }
   if (!ok) return homeMsg('Aucun voyage avec ce code. Vérifiez les 10 caractères.');
   homeMsg('');
   $('h-code').value = '';
@@ -335,6 +336,7 @@ function renderDbStatus(){
   else if (d.status === 'ok') t = 'Base en ligne : connectée ✓';
   else if (d.status === 'denied') t = '⚠ Base en ligne : accès refusé. Publiez les règles de sécurité dans Firestore > Règles.';
   else if (d.status === 'offline') t = '⚠ Base en ligne : pas de réponse (connexion internet ?).';
+  else if (d.status === 'nodb') t = "⚠ Base en ligne : la base Firestore n'existe pas encore. Créez-la dans la console Firebase.";
   else t = '⚠ Base en ligne : erreur.';
   el.innerHTML = esc(t) + (d && d.detail ? '<br><span style="font-size:11px">' + esc(d.detail) + '</span>' : '') + '<br><span style="font-size:11px">Version ' + VERSION + (d ? ' · base ' + esc(d.db) : '') + '</span>';
 }

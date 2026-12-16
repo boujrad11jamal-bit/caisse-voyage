@@ -44,21 +44,32 @@ async function firebaseStore() {
   const diag = { status: 'checking', db: candidates[0], detail: '' };
   let db = null;
 
-  // Vérifie quelle base répond, et pourquoi en cas d'échec.
+  // Vérifie quelle base répond (appel REST direct : réponse claire et rapide), et pourquoi en cas d'échec.
+  const probe = async id => {
+    const url = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/${encodeURIComponent(id)}/documents/voyages/TESTCONNEXION?key=${cfg.apiKey}`;
+    let r, body = '';
+    try { r = await withTimeout(fetch(url), 10000); body = await r.text(); }
+    catch (e) { return { ok: false, code: e.code === 'timeout' ? 'timeout' : 'network', msg: String(e.message || e) }; }
+    let msg = ''; try { msg = JSON.parse(body).error?.message || ''; } catch (e) {}
+    if (r.ok) return { ok: true };
+    if (r.status === 404 && !/database|project/i.test(msg)) return { ok: true }; // document absent = base joignable
+    if (r.status === 404) return { ok: false, code: 'no-database', msg };
+    if (r.status === 403 && /insufficient permissions/i.test(msg)) return { ok: false, code: 'permission-denied', msg };
+    if (r.status === 403 || r.status === 400) return { ok: false, code: 'api-' + r.status, msg };
+    return { ok: false, code: 'http-' + r.status, msg };
+  };
   const ready = (async () => {
     const errors = [];
     for (const id of candidates) {
-      const d = mk(id);
-      try {
-        await withTimeout(F.getDocFromServer(F.doc(d, 'voyages', 'TESTCONNEXION')), 9000);
-        db = d; Object.assign(diag, { status: 'ok', db: id, detail: '' }); return;
-      } catch (e) { errors.push({ id, d, code: e.code || e.message }); console.warn('Base', id, e); }
+      const res = await probe(id);
+      if (res.ok) { db = mk(id); Object.assign(diag, { status: 'ok', db: id, detail: '' }); return; }
+      errors.push({ id, ...res }); console.warn('Base', id, res);
     }
-    // Aucune base ne répond correctement : on garde celle qui existe (accès refusé) ou la première.
     const denied = errors.find(e => e.code === 'permission-denied');
     const pick = denied || errors[0];
-    db = pick.d;
-    Object.assign(diag, { status: denied ? 'denied' : (errors.every(e => e.code === 'timeout' || e.code === 'unavailable') ? 'offline' : 'error'), db: pick.id, detail: errors.map(e => e.id + ' : ' + e.code).join(' · ') });
+    db = mk(pick.id);
+    const st = denied ? 'denied' : errors.every(e => e.code === 'no-database') ? 'nodb' : errors.every(e => e.code === 'timeout' || e.code === 'network') ? 'offline' : 'error';
+    Object.assign(diag, { status: st, db: pick.id, detail: errors.map(e => `${e.id} → ${e.code}${e.msg ? ' (' + e.msg.slice(0, 140) + ')' : ''}`).join(' · ') });
   })();
 
   let cur = null;
