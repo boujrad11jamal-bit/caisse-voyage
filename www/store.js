@@ -52,7 +52,8 @@ async function firebaseStore() {
     catch (e) { return { ok: false, code: e.code === 'timeout' ? 'timeout' : 'network', msg: String(e.message || e) }; }
     let msg = ''; try { msg = JSON.parse(body).error?.message || ''; } catch (e) {}
     if (r.ok) return { ok: true };
-    if (r.status === 404 && !/database|project/i.test(msg)) return { ok: true }; // document absent = base joignable
+    if (r.status === 404 && /^Document .* not found/i.test(msg)) return { ok: true }; // document absent = base joignable et lisible
+    if (r.status === 404 && !/does not exist|not exist/i.test(msg)) return { ok: true };
     if (r.status === 404) return { ok: false, code: 'no-database', msg };
     if (r.status === 403 && /insufficient permissions/i.test(msg)) return { ok: false, code: 'permission-denied', msg };
     if (r.status === 403 || r.status === 400) return { ok: false, code: 'api-' + r.status, msg };
