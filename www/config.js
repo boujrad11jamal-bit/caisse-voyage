@@ -8,5 +8,5 @@ export const firebaseConfig = apiKey ? {
   storageBucket: 'travel-share-31ce5.firebasestorage.app',
   messagingSenderId: '956979201659',
   appId: '1:956979201659:web:9a45ce9bae0deeaf4384de',
-  databaseId: 'travel-share-31ce5-edffd',
+  databaseId: 'default',
 } : null;

@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '5';
+const VERSION = '6';
 const PUBLIC_URL = 'https://kaleidoscopic-dango-07497c.netlify.app/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['participants','Participants'],['voyage','Voyage']];

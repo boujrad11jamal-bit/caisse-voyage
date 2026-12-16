@@ -40,7 +40,7 @@ async function firebaseStore() {
   const { databaseId, ...cfg } = firebaseConfig;
   const app = initializeApp(cfg);
   const mk = id => { try { return F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }, id); } catch (e) { return F.getFirestore(app, id); } };
-  const candidates = [...new Set([databaseId, '(default)'].filter(Boolean))];
+  const candidates = [...new Set(['default', '(default)', databaseId].filter(Boolean))];
   const diag = { status: 'checking', db: candidates[0], detail: '' };
   let db = null;
 
