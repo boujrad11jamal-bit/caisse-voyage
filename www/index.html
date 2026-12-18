@@ -68,7 +68,7 @@
       <label>Date<input id="d-date" type="date"></label>
       <label>Montant<input id="d-montant" type="number" inputmode="decimal" step="0.01" min="0"></label>
       <label class="span2">Description<input id="d-desc" placeholder="Restaurant, essence, hôtel…"></label>
-      <label>Catégorie<select id="d-cat"><option>Hébergement</option><option>Transport</option><option>Carburant</option><option>Repas</option><option>Courses</option><option>Activités</option><option>Autre</option></select></label>
+      <label>Catégorie<select id="d-cat"><option value="" selected>— Faites votre choix —</option><option>Hébergement</option><option>Transport</option><option>Carburant</option><option>Repas</option><option>Courses</option><option>Activités</option><option>Autre</option></select></label>
       <label>Payé avec<select id="d-paye"></select></label>
     </div>
     <button class="b full" id="btnAddDep">Ajouter la dépense</button>
@@ -112,7 +112,7 @@
   <div class="box">
     <div class="grid">
       <label>Personne<select id="a-person"></select></label>
-      <label>Sens<select id="a-sens"><option value="in">Versement à la caisse</option><option value="out">Retrait de la caisse</option></select></label>
+      <label>Sens<select id="a-sens"><option value="" selected>— Faites votre choix —</option><option value="in">Versement à la caisse</option><option value="out">Retrait de la caisse</option></select></label>
       <label>Montant<input id="a-montant" type="number" inputmode="decimal" step="0.01" min="0"></label>
       <label>Date<input id="a-date" type="date"></label>
       <label class="span2">Note<input id="a-note" placeholder="facultatif"></label>
@@ -127,8 +127,8 @@
   <div class="box">
     <div class="grid">
       <label class="span2">Nom<input id="p-nom" placeholder="Prénom"></label>
-      <label>Statut<select id="p-payeur"><option value="non">Rattachée à…</option><option value="oui">Personne payante</option></select></label>
-      <label id="p-rattache-wrap">Rattachée à<select id="p-rattache"></select></label>
+      <label>Statut<select id="p-payeur"><option value="" selected>— Faites votre choix —</option><option value="oui">Personne payante</option><option value="non">Rattachée à une personne payante</option></select></label>
+      <label id="p-rattache-wrap" hidden>Rattachée à<select id="p-rattache"></select></label>
     </div>
     <button class="b" id="btnAddPerson">Ajouter</button>
   </div>

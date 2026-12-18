@@ -1,10 +1,11 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '7';
+const VERSION = '8';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const TABS = [['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['participants','Participants'],['voyage','Voyage']];
+const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse']];
+const CHOIX = '<option value="">— Faites votre choix —</option>';
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 let store, unsub = null, code = null, S = null, curTab = 'depenses';
@@ -170,13 +171,14 @@ $('btnShare').onclick = async () => {
 /* ---------- actions ---------- */
 const putItem = (kind, data) => safe(store.put({ id: uid(), kind, created: Date.now(), ...data }));
 
-$('p-payeur').onchange = () => $('p-rattache-wrap').hidden = val('p-payeur') === 'oui';
+$('p-payeur').onchange = () => $('p-rattache-wrap').hidden = val('p-payeur') !== 'non';
 $('btnAddPerson').onclick = () => {
   const nom = val('p-nom'); if (!nom) return toast('Indiquez un nom.');
+  if (!val('p-payeur')) return toast('Choisissez le statut : personne payante ou rattachée.');
   const isP = val('p-payeur') === 'oui', r = val('p-rattache');
-  if (!isP && !r) return toast('Ajoutez d\'abord une personne payante.');
+  if (!isP && !r) return toast(payeurs().length ? 'Choisissez la personne payante de rattachement.' : 'Ajoutez d\'abord une personne payante.');
   putItem('person', { nom, payeur:isP, rattache: isP ? null : r });
-  $('p-nom').value = ''; $('p-nom').focus();
+  $('p-nom').value = ''; $('p-payeur').value = ''; $('p-rattache').value = ''; $('p-rattache-wrap').hidden = true; $('p-nom').focus();
 };
 function delPerson(id){
   const rel = [...S.depenses.filter(d => d.paye===id || d.feuille===id), ...S.cotisations.filter(c => c.payeur===id), ...S.avances.filter(a => a.person===id)];
@@ -196,7 +198,7 @@ $('btnAddCot').onclick = () => {
   const m = num('c-montant') || r2(parseFloat(S.trip.cotisation) || 0) || null, p = val('c-payeur');
   if (!p || !m) return toast('Choisissez une personne payante et un montant.');
   putItem('cotisation', { date: val('c-date') || today(), payeur:p, montant:m });
-  $('c-montant').value = '';
+  $('c-montant').value = ''; $('c-payeur').value = '';
 };
 $('btnAllCot').onclick = () => {
   const x = parseFloat(S.trip.cotisation);
@@ -207,17 +209,21 @@ $('btnAllCot').onclick = () => {
 };
 $('btnAddAv').onclick = () => {
   const m = num('a-montant'), p = val('a-person');
-  if (!p || !m) return toast('Choisissez une personne et un montant.');
+  if (!p) return toast('Choisissez la personne.');
+  if (!val('a-sens')) return toast('Choisissez le sens : versement ou retrait.');
+  if (!m) return toast('Indiquez un montant.');
   putItem('avance', { date: val('a-date') || today(), person:p, sens: val('a-sens'), montant:m, note: val('a-note') });
-  $('a-montant').value = ''; $('a-note').value = '';
+  $('a-montant').value = ''; $('a-note').value = ''; $('a-person').value = ''; $('a-sens').value = '';
 };
 $('btnAddDep').onclick = () => {
   const f = val('d-feuille');
   if (!f || f === '__all') return toast("Choisissez d'abord une feuille.");
   const m = num('d-montant'), desc = val('d-desc');
   if (!m || !desc) return toast('Indiquez une description et un montant.');
+  if (!val('d-cat')) return toast('Choisissez la catégorie.');
+  if (!val('d-paye')) return toast('Choisissez avec quoi la dépense a été payée.');
   putItem('depense', { date: val('d-date') || today(), desc, cat: val('d-cat'), montant:m, paye: val('d-paye'), feuille:f, par: getMe() || f });
-  $('d-montant').value = ''; $('d-desc').value = '';
+  $('d-montant').value = ''; $('d-desc').value = ''; $('d-cat').value = ''; $('d-paye').value = '';
   toast('Dépense ajoutée.');
 };
 function delItem(id){ if (confirm('Supprimer cette ligne ?')) safe(store.del(id)); }
@@ -258,14 +264,14 @@ function renderAll(){
   const dates = [fmtDate(S.trip.debut), fmtDate(S.trip.fin)].filter(Boolean).join(' → ');
   $('hSub').textContent = [dates, S.trip.trajet, C.n ? C.n + ' participant' + (C.n>1?'s':'') : ''].filter(Boolean).join(' · ');
   let me = getMe(); if (me && !person(me)) me = '';
-  $('meBar').innerHTML = S.people.length ? `Je suis : <select id="meSel"><option value="">— choisir —</option>${opts(S.people, me)}</select>` : '';
+  $('meBar').innerHTML = S.people.length ? `Je suis : <select id="meSel"><option value="">— Faites votre choix —</option>${opts(S.people, me)}</select>` : '';
   TRIP_FIELDS.forEach(([id,k]) => { if (document.activeElement !== $(id)) $(id).value = S.trip[k] ?? ''; });
   $('v-code').textContent = prettyCode(code);
 
   // participants
   const P = payeurs();
-  keepSel('p-rattache', opts(P));
-  $('p-rattache-wrap').hidden = val('p-payeur') === 'oui';
+  keepSel('p-rattache', CHOIX + opts(P));
+  $('p-rattache-wrap').hidden = val('p-payeur') !== 'non';
   const statusSel = m => `<select data-rattache="${m.id}"><option value="__payeur" ${m.payeur?'selected':''}>Personne payante</option>${!m.payeur && !person(m.rattache) ? '<option value="" selected>— sans groupe —</option>' : ''}${P.filter(x => x.id !== m.id).map(x => `<option value="${x.id}" ${m.rattache===x.id?'selected':''}>Rattachée à ${esc(x.nom)}</option>`).join('')}</select>`;
   const pr = m => `<div class="pr"><input value="${esc(m.nom)}" data-rename="${m.id}">${statusSel(m)}<button class="x" data-delp="${m.id}" title="Supprimer">✕</button></div>`;
   $('tblPeople').innerHTML = S.people.length ? `<div class="people">${P.map(pay => { const mem = S.people.filter(p => groupOf(p) === pay.id); return `<div class="grp"><h4>Groupe ${esc(pay.nom)} <span class="muted small">(${mem.length} pers.)</span></h4>${mem.map(pr).join('')}</div>`; }).join('')}${C.orphans.length ? `<div class="grp"><h4 class="neg">Sans groupe</h4>${C.orphans.map(pr).join('')}</div>` : ''}</div>`
@@ -278,8 +284,8 @@ function renderAll(){
     <div class="kpi"><div class="l">Dépenses par la caisse</div><div class="v">${money(C.depCaisse)}</div></div>
     <div class="kpi"><div class="l">Retraits</div><div class="v">${money(C.avOut)}</div></div>
     <div class="kpi"><div class="l">Reste en caisse</div><div class="v ${C.caisse < -0.004 ? 'neg' : ''}">${money(C.caisse)}</div></div>`;
-  keepSel('c-payeur', opts(P));
-  keepSel('a-person', opts(S.people), me);
+  keepSel('c-payeur', CHOIX + opts(P));
+  keepSel('a-person', CHOIX + opts(S.people));
   $('c-montant').placeholder = S.trip.cotisation || '';
   const byDate = (a,b) => (a.date||'').localeCompare(b.date||'') || (a.created||0) - (b.created||0);
   $('tblCotis').innerHTML = list([...S.cotisations].sort(byDate).map(c => item(esc(pname(c.payeur)), fmtDate(c.date), money(c.montant), `data-del="${c.id}"`)), 'Aucune cotisation.');
@@ -320,7 +326,7 @@ function renderDepenses(){
   if (!S) return;
   const f = $('d-feuille').value || '__all';
   $('d-form').hidden = f === '__all';
-  keepSel('d-paye', `<option value="caisse">La caisse commune</option>` + (f !== '__all' && person(f) ? `<option value="${f}">Ma poche (${esc(pname(f))})</option>` : '') + S.people.filter(p => p.id !== f).map(p => `<option value="${p.id}">Poche de ${esc(p.nom)}</option>`).join(''));
+  keepSel('d-paye', CHOIX + `<option value="caisse">La caisse commune</option>` + (f !== '__all' && person(f) ? `<option value="${f}">Ma poche (${esc(pname(f))})</option>` : '') + S.people.filter(p => p.id !== f).map(p => `<option value="${p.id}">Poche de ${esc(p.nom)}</option>`).join(''));
   const L = S.depenses.filter(d => f === '__all' || d.feuille === f).sort((a,b) => (b.date||'').localeCompare(a.date||'') || (b.created||0) - (a.created||0));
   const tot = L.reduce((a,d) => a + d.montant, 0);
   $('tblDep').innerHTML = L.length
