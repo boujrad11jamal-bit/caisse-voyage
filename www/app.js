@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '8';
+const VERSION = '9';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse']];
@@ -20,7 +20,7 @@ const newCode = () => { const a = new Uint32Array(10); crypto.getRandomValues(a)
 const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const prettyCode = c => c.replace(/^(.{4})(.{4})(.*)$/, '$1-$2-$3');
 function toast(m){ const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 4000); }
-function money(x){ const d = S?.trip.devise || ''; return (Math.abs(x) < 0.005 ? 0 : x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + (d ? ' ' + esc(d) : ''); }
+function money(x){ let d = S?.trip.devise || 'MAD'; if (d.trim() === '€') d = 'MAD'; return (Math.abs(x) < 0.005 ? 0 : x).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + (d ? ' ' + esc(d) : ''); }
 function sgn(x){ const v = r2(x); return `<span class="${v>0?'pos':v<0?'neg':''}">${v>0?'+':''}${money(v)}</span>`; }
 const person = id => S.people.find(p => p.id === id);
 const pname = id => id === 'caisse' ? 'Caisse commune' : (person(id)?.nom ?? '?');
@@ -109,7 +109,7 @@ $('btnCreate').onclick = () => busy($('btnCreate'), 'Création…', async () => 
   $('h-nom').blur();
   const nom = val('h-nom'); if (!nom) return homeMsg('Donnez un nom au voyage.');
   const c = newCode();
-  try { await withTimeout(store.create(c, { nom, debut:'', fin:'', trajet:'', cotisation:'', devise:'€' }), 25000); }
+  try { await withTimeout(store.create(c, { nom, debut:'', fin:'', trajet:'', cotisation:'', devise:'MAD' }), 25000); }
   catch(e) { console.error(e); return homeMsg(dbProblem() || explain(e)); }
   homeMsg('');
   $('h-nom').value = '';

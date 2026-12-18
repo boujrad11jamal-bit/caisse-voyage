@@ -1,5 +1,5 @@
 // Service worker : met l'application en cache pour qu'elle s'ouvre même sans réseau.
-const CACHE = 'caisse-voyage-v8';
+const CACHE = 'caisse-voyage-v9';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'vendor/firebase-app.js', 'vendor/firebase-firestore.js'];

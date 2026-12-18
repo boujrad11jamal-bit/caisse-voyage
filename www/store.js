@@ -4,8 +4,9 @@ import { firebaseConfig } from './config.js';
 const KINDS = ['person', 'cotisation', 'depense', 'avance'];
 
 function assemble(trip, items) {
-  const S = { trip: Object.assign({ nom: '', debut: '', fin: '', trajet: '', cotisation: '', devise: '€' }, trip || {}),
+  const S = { trip: Object.assign({ nom: '', debut: '', fin: '', trajet: '', cotisation: '', devise: 'MAD' }, trip || {}),
               people: [], cotisations: [], depenses: [], avances: [] };
+  if (!S.trip.devise || S.trip.devise.trim() === '€') S.trip.devise = 'MAD';
   const map = { person: S.people, cotisation: S.cotisations, depense: S.depenses, avance: S.avances };
   for (const it of items) if (map[it.kind]) map[it.kind].push(it);
   S.people.sort((a, b) => (a.created || 0) - (b.created || 0));
