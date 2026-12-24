@@ -74,3 +74,5 @@ tfoot td { font-weight:600; }
 #toast { position:fixed; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:99px; font-size:14px; z-index:20; max-width:90vw; }
 
 @media print { nav, header button, .box:has(button), .x, #meBar, .row button { display:none !important; } section.tab { display:none !important; } #t-bilan { display:block !important; } body { background:#fff; } }
+/* Sur téléphone, chaque liste déroulante prend toute la largeur (texte jamais coupé). */
+@media (max-width:759px) { .grid label:has(select) { grid-column:span 2; } }

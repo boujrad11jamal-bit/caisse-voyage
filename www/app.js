@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '13';
+const VERSION = '14';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['services','Services']];
@@ -270,12 +270,12 @@ function renderAll(){
 
   // participants
   const P = payeurs();
-  keepSel('p-rattache', CHOIX + opts(P));
+  keepSel('p-rattache', P.length ? CHOIX + opts(P) : '<option value="">Aucun payeur : ajoutez-en un d\'abord</option>');
   $('p-rattache-wrap').hidden = val('p-payeur') !== 'non';
   const statusSel = m => `<select data-rattache="${m.id}"><option value="__payeur" ${m.payeur?'selected':''}>Personne payante</option>${!m.payeur && !person(m.rattache) ? '<option value="" selected>— sans groupe —</option>' : ''}${P.filter(x => x.id !== m.id).map(x => `<option value="${x.id}" ${m.rattache===x.id?'selected':''}>Rattachée à ${esc(x.nom)}</option>`).join('')}</select>`;
   const pr = m => `<div class="pr"><input value="${esc(m.nom)}" data-rename="${m.id}">${statusSel(m)}<button class="x" data-delp="${m.id}" title="Supprimer">✕</button></div>`;
   $('tblPeople').innerHTML = S.people.length ? `<div class="people">${P.map(pay => { const mem = S.people.filter(p => groupOf(p) === pay.id); return `<div class="grp"><h4>Groupe ${esc(pay.nom)} <span class="muted small">(${mem.length} pers.)</span></h4>${mem.map(pr).join('')}</div>`; }).join('')}${C.orphans.length ? `<div class="grp"><h4 class="neg">Sans groupe</h4>${C.orphans.map(pr).join('')}</div>` : ''}</div>`
-    : '<p class="muted small">Commencez par ajouter les personnes payantes, puis les personnes qui leur sont rattachées.</p>';
+    : '<div class="warn"><b>Aucun participant pour l\'instant.</b><br>1. Tapez un prénom, choisissez « Personne payante » puis touchez Ajouter.<br>2. Ajoutez ensuite les autres en choisissant « Rattachée à une personne payante » puis le nom du payeur.</div>';
 
   // caisse
   $('caisseKpis').innerHTML = `
