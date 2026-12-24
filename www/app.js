@@ -1,10 +1,10 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '9';
+const VERSION = '10';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse']];
+const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['services','Services']];
 const CHOIX = '<option value="">— Faites votre choix —</option>';
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -229,7 +229,7 @@ $('btnAddDep').onclick = () => {
 function delItem(id){ if (confirm('Supprimer cette ligne ?')) safe(store.del(id)); }
 $('d-feuille').onchange = () => renderDepenses();
 
-const TRIP_FIELDS = [['v-nom','nom'],['v-debut','debut'],['v-fin','fin'],['v-trajet','trajet'],['v-cotis','cotisation'],['v-devise','devise']];
+const TRIP_FIELDS = [['v-nom','nom'],['v-debut','debut'],['v-fin','fin'],['v-dest','destination'],['v-trajet','trajet'],['v-cotis','cotisation'],['v-devise','devise']];
 TRIP_FIELDS.forEach(([id,k]) => $(id).addEventListener('change', e => safe(store.setTrip({ [k]: e.target.value }))));
 $('btnExport').onclick = () => {
   const blob = new Blob([JSON.stringify({ code, ...S }, null, 2)], {type:'application/json'});
@@ -293,7 +293,7 @@ function renderAll(){
 
   // dépenses
   keepSel('d-feuille', `<option value="__all">Toutes les feuilles</option>` + opts(S.people), me || '__all');
-  renderDepenses();
+  renderDepensesAndServices();
 
   // bilan
   const warn = [];
@@ -322,6 +322,7 @@ function renderAll(){
   $('tblCats').innerHTML = ck.length ? `<thead><tr><th>Catégorie</th><th class="n">Montant</th><th class="n">Part</th></tr></thead><tbody>${ck.map(k => `<tr><td>${esc(k)}</td><td class="n">${money(cats[k])}</td><td class="n">${Math.round(cats[k] / C.total * 100)} %</td></tr>`).join('')}</tbody>` : '';
 }
 
+function renderDepensesAndServices(){ renderDepenses(); renderServices(); }
 function renderDepenses(){
   if (!S) return;
   const f = $('d-feuille').value || '__all';
@@ -346,6 +347,90 @@ function renderDbStatus(){
   else t = '⚠ Base en ligne : erreur.';
   el.innerHTML = esc(t) + (d && d.detail ? '<br><span style="font-size:11px">' + esc(d.detail) + '</span>' : '') + '<br><span style="font-size:11px">Version ' + VERSION + (d ? ' · base ' + esc(d.db) : '') + '</span>';
 }
+
+/* ---------- services à destination ---------- */
+let geo = null; // {lat, lng}
+const enc = encodeURIComponent;
+function destination(){
+  const t = S?.trip || {};
+  if ((t.destination || '').trim()) return t.destination.trim();
+  const parts = String(t.trajet || '').split(/→|->|-|,|\n/).map(x => x.trim()).filter(Boolean);
+  return parts.length > 1 ? parts[Math.floor(parts.length / 2)] : (parts[0] || '');
+}
+// Recherche Google Maps : autour de la position GPS, ou dans la destination.
+function maps(q, near, dest){
+  if (near && geo) return `https://www.google.com/maps/search/${enc(q)}/@${geo.lat},${geo.lng},14z`;
+  if (near) return `https://www.google.com/maps/search/?api=1&query=${enc(q + ' près de moi')}`;
+  return `https://www.google.com/maps/search/?api=1&query=${enc(q + ' ' + dest)}`;
+}
+function serviceLinks(cat, near, dest){
+  const D = enc(dest), m = q => maps(q, near, dest);
+  const g = near && geo;
+  const L = {
+    heb: [
+      ['Booking.com : hôtels et appartements', g ? `https://www.booking.com/searchresults.fr.html?latitude=${geo.lat}&longitude=${geo.lng}` : `https://www.booking.com/searchresults.fr.html?ss=${D}`],
+      ['Airbnb : logements et villas', `https://www.airbnb.fr/s/${D || 'Maroc'}/homes`],
+      ['Google Hôtels : comparer les prix', `https://www.google.com/travel/hotels/${D}`],
+      ['Expedia : hôtels', `https://www.expedia.fr/Hotel-Search?destination=${D}`],
+      ['Riads et maisons d\'hôtes (carte)', m('riad maison d\'hôtes')],
+      ['Hôtels sur la carte', m('hôtels')],
+    ],
+    tra: [
+      ['Google Flights : vols', `https://www.google.com/travel/flights?q=${enc('vols vers ' + dest)}&hl=fr`],
+      ['Skyscanner : vols pas chers', 'https://www.skyscanner.fr/'],
+      ['Royal Air Maroc', 'https://www.royalairmaroc.com/'],
+      ['Kayak : location de voiture', `https://www.kayak.fr/cars/${D}`],
+      ['Rentalcars : location de voiture', 'https://www.rentalcars.com/fr/'],
+      ['Agences de location (carte)', m('location de voiture')],
+      ['ONCF : trains au Maroc', 'https://www.oncf-voyages.ma/'],
+      ['CTM : bus au Maroc', 'https://www.ctm.ma/'],
+      ['Stations-service (carte)', m('station-service')],
+    ],
+    food: [
+      ['Restaurants (carte)', m('restaurants')],
+      ['Snacks et fast-food (carte)', m('snack')],
+      ['Cafés (carte)', m('café')],
+      ['Supermarchés (carte)', m('supermarché')],
+      ['Boulangeries et pâtisseries (carte)', m('boulangerie pâtisserie')],
+      ['TripAdvisor : meilleurs restaurants', `https://www.tripadvisor.fr/Search?q=${enc('restaurants ' + dest)}`],
+      ['Glovo : livraison de repas', 'https://glovoapp.com/ma/fr/'],
+    ],
+    shop: [
+      ['Souks et marchés (carte)', m('souk marché')],
+      ['Centres commerciaux (carte)', m('centre commercial')],
+      ['Artisanat (carte)', m('artisanat')],
+      ['Boutiques (carte)', m('boutiques')],
+      ['TripAdvisor : shopping', `https://www.tripadvisor.fr/Search?q=${enc('shopping ' + dest)}`],
+    ],
+    must: [
+      ['Attractions touristiques (carte)', m('attractions touristiques')],
+      ['Monuments et sites historiques (carte)', m('monuments')],
+      ['Musées (carte)', m('musée')],
+      ['Plages et nature (carte)', m('plage parc nature')],
+      ['TripAdvisor : à voir et à faire', `https://www.tripadvisor.fr/Search?q=${enc('à faire ' + dest)}`],
+      ['GetYourGuide : excursions et activités', `https://www.getyourguide.fr/s/?q=${D}`],
+      ['Événements et spectacles (Google)', `https://www.google.com/search?q=${enc('événements spectacles ' + (dest || 'près de moi') + ' cette semaine')}`],
+    ],
+  };
+  return L[cat] || [];
+}
+function renderServices(){
+  if (!S) return;
+  const lieu = $('s-lieu').value, cat = $('s-cat').value, dest = destination();
+  const near = lieu === 'near';
+  $('s-where').innerHTML = near
+    ? (geo ? '📍 Position trouvée : les résultats sont autour de vous.' : 'Autorisez la localisation pour des résultats autour de vous. Sinon, les cartes utilisent « près de moi ».')
+    : (dest ? `Destination : <b>${esc(dest)}</b>` : "⚠ Indiquez la destination dans l'onglet Voyage.");
+  if (!cat) { $('s-links').innerHTML = '<p class="muted small">Choisissez un service pour voir les sites utiles.</p>'; return; }
+  const L = serviceLinks(cat, near, dest);
+  $('s-links').innerHTML = `<div class="list">${L.map(([t, u]) => `<a class="it" href="${esc(u)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><div class="t"><b>${esc(t)}</b><span>${esc(new URL(u).hostname.replace(/^www\./, ''))}</span></div><div class="m">↗</div></a>`).join('')}</div>`;
+}
+function askGeo(){
+  if (!navigator.geolocation || geo) return renderServices();
+  navigator.geolocation.getCurrentPosition(p => { geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }; renderServices(); }, () => renderServices(), { timeout: 10000, maximumAge: 600000 });
+}
+$('s-lieu').onchange = () => { if ($('s-lieu').value === 'near') askGeo(); renderServices(); };
+$('s-cat').onchange = () => { if ($('s-lieu').value === 'near') askGeo(); renderServices(); };
 
 /* ---------- démarrage ---------- */
 ['c-date','a-date','d-date'].forEach(id => $(id).value = today());

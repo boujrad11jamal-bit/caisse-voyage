@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Votre position sert à proposer les services près de vous (hôtels, restaurants, transports…).</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -24,6 +26,8 @@
 	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Votre position sert à proposer les services près de vous (hôtels, restaurants, transports…).</string>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>

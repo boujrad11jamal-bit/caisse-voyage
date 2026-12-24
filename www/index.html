@@ -142,6 +142,7 @@
     <label>Retour<input id="v-fin" type="date"></label>
     <label>Cotisation par payeur (X)<input id="v-cotis" type="number" inputmode="decimal" step="0.01" min="0"></label>
     <label>Devise<input id="v-devise" placeholder="MAD"></label>
+    <label class="span2">Destination (ville ou région)<input id="v-dest" placeholder="Agadir"></label>
     <label class="span2">Trajet / itinéraire<textarea id="v-trajet" placeholder="Casablanca → Marrakech → Essaouira"></textarea></label>
   </div>
   <div class="box">
@@ -160,6 +161,23 @@
   <div class="row"><button class="s" id="btnExport">Exporter une sauvegarde</button></div>
 </section>
 
+<section class="tab" id="t-services">
+  <div class="box">
+    <div class="grid">
+      <label class="span2">Où chercher ?<select id="s-lieu"><option value="near">📍 Près de moi</option><option value="dest">Dans la destination du voyage</option></select></label>
+      <label class="span2">Service<select id="s-cat">
+        <option value="">— Faites votre choix —</option>
+        <option value="heb">1. Hébergement (hôtels, Airbnb, villas)</option>
+        <option value="tra">2. Transport (vols, location de voiture, train, bus)</option>
+        <option value="food">3. Food (restaurants, snacks, supermarchés)</option>
+        <option value="shop">4. Shopping (souks, centres commerciaux)</option>
+        <option value="must">5. À ne pas rater (sites, monuments, spectacles, événements)</option>
+      </select></label>
+    </div>
+    <p class="muted small" id="s-where"></p>
+  </div>
+  <div id="s-links"></div>
+</section>
 </main>
 </div>
 
