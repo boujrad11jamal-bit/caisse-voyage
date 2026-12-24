@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '15';
+const VERSION = '16';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['services','Services']];
@@ -34,6 +34,31 @@ const safe = p => Promise.resolve(p).catch(e => { console.error(e); toast("Erreu
 const recent = () => { try { return JSON.parse(localStorage.getItem('recent') || '[]'); } catch(e){ return []; } };
 function remember(c, nom){ const r = recent().filter(x => x.code !== c); r.unshift({ code:c, nom: nom || '' }); localStorage.setItem('recent', JSON.stringify(r.slice(0, 10))); }
 function forget(c){ localStorage.setItem('recent', JSON.stringify(recent().filter(x => x.code !== c))); localStorage.removeItem('me:' + c); }
+const deviceId = () => { let d = localStorage.getItem('device'); if (!d) { d = uid() + uid(); localStorage.setItem('device', d); } return d; };
+const isAdmin = () => !!(S && S.trip.admin && S.trip.admin === deviceId());
+const hasAdmin = () => !!(S && S.trip.admin);
+const TAGA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newTag(){ for (let i = 0; i < 500; i++) { const t = TAGA[Math.floor(Math.random()*TAGA.length)] + TAGA[Math.floor(Math.random()*TAGA.length)]; if (!S.people.some(p => p.tag === t)) return t; } return uid().slice(0,2).toUpperCase(); }
+const groupCode = pay => pay && pay.tag ? code + pay.tag : '';
+const prettyGroup = c => c.length === 12 ? prettyCode(c.slice(0,10)) + '-' + c.slice(10) : prettyCode(c);
+const getGrpTag = () => localStorage.getItem('grp:' + code) || '';
+const setGrpTag = t => t ? localStorage.setItem('grp:' + code, t) : localStorage.removeItem('grp:' + code);
+// Payeur du groupe de l'utilisateur : d'après « Je suis », sinon d'après le code de groupe utilisé.
+function myPayeur(){
+  const me = person(getMe());
+  if (me) { const g = person(groupOf(me)); if (g) return g; }
+  const t = getGrpTag(); return t ? S.people.find(p => p.payeur && p.tag === t) || null : null;
+}
+const inviteBase = () => (NATIVE ? PUBLIC_URL : location.origin + location.pathname);
+async function shareInvite(url, text){
+  if (navigator.share) { try { await navigator.share({ title:'Caisse Voyage', text, url }); return; } catch(e){ if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + '\n' + url); toast("Lien d'invitation copié. Collez-le dans WhatsApp."); }
+  catch(e){ prompt("Copiez ce lien d'invitation :", url); }
+}
+function inviteGroup(pay){
+  const gc = groupCode(pay); if (!gc) return toast("Le code de ce groupe n'est pas encore prêt, réessayez dans un instant.");
+  shareInvite(inviteBase() + '?v=' + code + '&g=' + pay.tag, `Rejoins le voyage « ${S.trip.nom || ''} » sur Caisse Voyage, dans le groupe de ${pay.nom}. Code du groupe : ${prettyGroup(gc)}`);
+}
 const getMe = () => localStorage.getItem('me:' + code) || '';
 const setMe = id => { localStorage.setItem('me:' + code, id); };
 
@@ -109,7 +134,7 @@ $('btnCreate').onclick = () => busy($('btnCreate'), 'Création…', async () => 
   $('h-nom').blur();
   const nom = val('h-nom'); if (!nom) return homeMsg('Donnez un nom au voyage.');
   const c = newCode();
-  try { await withTimeout(store.create(c, { nom, debut:'', fin:'', trajet:'', cotisation:'', devise:'MAD' }), 25000); }
+  try { await withTimeout(store.create(c, { nom, debut:'', fin:'', trajet:'', cotisation:'', devise:'MAD', admin: deviceId() }), 25000); }
   catch(e) { console.error(e); return homeMsg(dbProblem() || explain(e)); }
   homeMsg('');
   $('h-nom').value = '';
@@ -132,14 +157,15 @@ $('btnJoin').onclick = () => busy($('btnJoin'), 'Recherche…', async () => {
   $('h-code').blur();
   const c = normCode(val('h-code'));
   if (!c) return homeMsg('Tapez le code reçu dans le champ « Code reçu ».');
-  if (c.length < 10) return homeMsg('Code incomplet : il fait 10 caractères.');
+  if (c.length < 10) return homeMsg('Code incomplet : il fait 10 caractères (12 pour un code de groupe).');
+  const tag = c.length >= 12 ? c.slice(10, 12) : '';
   let ok = false;
-  try { ok = await withTimeout(store.exists(c), 25000); }
+  try { ok = await withTimeout(store.exists(c.slice(0, 10)), 25000); }
   catch(e) { console.error(e); return homeMsg(dbProblem() || explain(e)); }
-  if (!ok) return homeMsg('Aucun voyage avec ce code. Vérifiez les 10 caractères.');
+  if (!ok) return homeMsg('Aucun voyage avec ce code. Vérifiez les caractères.');
   homeMsg('');
   $('h-code').value = '';
-  openTrip(c);
+  openTrip(c.slice(0, 10), tag);
 });
 
 /* ---------- ouverture d'un voyage ---------- */
@@ -157,11 +183,12 @@ $('btnGuide').onclick = () => {
   if ($('s-lieu').value === 'near') askGeo();
   renderServices();
 };
-function openTrip(c){
+function openTrip(c, tag){
   setGuideMode(false);
   if (unsub) unsub();
   code = c; S = null;
-  if (!NATIVE) history.replaceState(null, '', '?v=' + c);
+  if (tag) { setGrpTag(tag); curTab = 'participants'; }
+  if (!NATIVE) history.replaceState(null, '', '?v=' + c + (getGrpTag() ? '&g=' + getGrpTag() : ''));
   $('home').hidden = true; $('app').hidden = false;
   $('hTitle').textContent = 'Chargement…'; $('hSub').textContent = '';
   unsub = store.open(c, (state, err) => {
@@ -175,12 +202,13 @@ function openTrip(c){
 }
 
 $('btnBack').onclick = () => showHome();
-$('btnShare').onclick = async () => {
-  const url = (NATIVE ? PUBLIC_URL : location.origin + location.pathname) + '?v=' + code;
-  const text = `Rejoins le voyage « ${S?.trip.nom || ''} » sur Caisse Voyage pour saisir tes dépenses. Code : ${prettyCode(code)}`;
-  if (navigator.share) { try { await navigator.share({ title:'Caisse Voyage', text, url }); return; } catch(e){ if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text + '\n' + url); toast("Lien d'invitation copié. Collez-le dans WhatsApp."); }
-  catch(e){ prompt("Copiez ce lien d'invitation :", url); }
+$('btnShare').onclick = () => {
+  if (!S) return;
+  if (isAdmin()) { showTab('participants'); return toast(payeurs().length ? 'Touchez « Inviter » sous chaque groupe pour envoyer son code au payeur.' : "Ajoutez d'abord les personnes payantes."); }
+  const pay = myPayeur();
+  if (pay) return inviteGroup(pay);
+  if (!hasAdmin()) return shareInvite(inviteBase() + '?v=' + code, `Rejoins le voyage « ${S.trip.nom || ''} » sur Caisse Voyage. Code : ${prettyCode(code)}`);
+  toast('Choisissez d\'abord qui vous êtes (« Je suis »).');
 };
 
 /* ---------- actions ---------- */
@@ -189,10 +217,14 @@ const putItem = (kind, data) => safe(store.put({ id: uid(), kind, created: Date.
 $('p-payeur').onchange = () => $('p-rattache-wrap').hidden = val('p-payeur') !== 'non';
 $('btnAddPerson').onclick = () => {
   const nom = val('p-nom'); if (!nom) return toast('Indiquez un nom.');
-  if (!val('p-payeur')) return toast('Choisissez le statut : personne payante ou rattachée.');
-  const isP = val('p-payeur') === 'oui', r = val('p-rattache');
+  if (!isAdmin() && hasAdmin()) return toast("Seul l'administrateur peut modifier les participants.");
+  const forced = null;
+  if (!forced && !val('p-payeur')) return toast('Choisissez le statut : personne payante ou rattachée.');
+  const isP = forced ? false : val('p-payeur') === 'oui', r = forced ? forced.id : val('p-rattache');
   if (!isP && !r) return toast(payeurs().length ? 'Choisissez la personne payante de rattachement.' : 'Ajoutez d\'abord une personne payante.');
-  putItem('person', { nom, payeur:isP, rattache: isP ? null : r });
+  const id = uid();
+  safe(store.put({ id, kind:'person', created: Date.now(), nom, payeur:isP, rattache: isP ? null : r, ...(isP ? { tag: newTag() } : {}) }));
+  if (forced && !person(getMe())) { setMe(id); toast(`Vous êtes ajouté(e) au groupe de ${forced.nom}.`); }
   $('p-nom').value = ''; $('p-payeur').value = ''; $('p-rattache').value = ''; $('p-rattache-wrap').hidden = true; $('p-nom').focus();
 };
 function delPerson(id){
@@ -241,6 +273,11 @@ $('btnAddDep').onclick = () => {
   $('d-montant').value = ''; $('d-desc').value = ''; $('d-cat').value = ''; $('d-paye').value = '';
   toast('Dépense ajoutée.');
 };
+function claimAdmin(){
+  if (hasAdmin()) return;
+  if (!confirm('Devenir administrateur de ce voyage sur cet appareil ?')) return;
+  safe(store.setTrip({ admin: deviceId() }));
+}
 function delItem(id){ if (confirm('Supprimer cette ligne ?')) safe(store.del(id)); }
 $('d-feuille').onchange = () => renderDepenses();
 
@@ -255,6 +292,8 @@ $('btnExport').onclick = () => {
 // délégation pour les boutons des listes
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (b) return delItem(b.dataset.del);
+  if (e.target.closest('#btnClaim')) return claimAdmin();
+  const inv = e.target.closest('[data-invite]'); if (inv) return inviteGroup(person(inv.dataset.invite));
   const p = e.target.closest('[data-delp]'); if (p) return delPerson(p.dataset.delp);
 });
 document.addEventListener('change', e => {
@@ -279,17 +318,41 @@ function renderAll(){
   const dates = [fmtDate(S.trip.debut), fmtDate(S.trip.fin)].filter(Boolean).join(' → ');
   $('hSub').textContent = [dates, S.trip.trajet, C.n ? C.n + ' participant' + (C.n>1?'s':'') : ''].filter(Boolean).join(' · ');
   let me = getMe(); if (me && !person(me)) me = '';
-  $('meBar').innerHTML = S.people.length ? `Je suis : <select id="meSel"><option value="">— Faites votre choix —</option>${opts(S.people, me)}</select>` : '';
-  TRIP_FIELDS.forEach(([id,k]) => { if (document.activeElement !== $(id)) $(id).value = S.trip[k] ?? ''; });
-  $('v-code').textContent = prettyCode(code);
+  const gTag = getGrpTag(), gPay = gTag && !isAdmin() ? S.people.find(p => p.payeur && p.tag === gTag) : null;
+  const meList = gPay ? S.people.filter(p => groupOf(p) === gPay.id) : S.people;
+  $('meBar').innerHTML = S.people.length ? `Je suis : <select id="meSel"><option value="">— Faites votre choix —</option>${opts(meList, me)}</select>` : '';
+  const admin = isAdmin(), locked = hasAdmin() && !admin, myPay = myPayeur();
+  TRIP_FIELDS.forEach(([id,k]) => { if (document.activeElement !== $(id)) $(id).value = S.trip[k] ?? ''; $(id).disabled = locked; });
+  // Attribue un code (tag) aux payeurs qui n'en ont pas encore (anciens voyages) : fait par l'admin.
+  if (admin) S.people.filter(p => p.payeur && !p.tag).forEach(p => { if (!renderAll.tagging?.has(p.id)) { (renderAll.tagging ||= new Set()).add(p.id); safe(store.put({ ...p, tag: newTag() })); } });
+  $('v-admin').innerHTML = admin ? '<div class="box small">👑 <b>Vous êtes l\'administrateur de ce voyage.</b> Vous gérez le voyage, les personnes payantes et les cotisations, et vous invitez chaque payeur avec son code de groupe (onglet Participants).</div>'
+    : !hasAdmin() ? '<div class="warn">Ce voyage n\'a pas encore d\'administrateur. <button class="b small" id="btnClaim">Devenir administrateur</button></div>'
+    : '<p class="muted small">Seul l\'administrateur peut modifier ces informations.</p>';
+  if (admin || !hasAdmin()) { $('v-codelabel').textContent = 'Code du voyage (administrateur)'; $('v-code').textContent = prettyCode(code); $('v-codehelp').textContent = "Gardez ce code pour vous. Invitez plutôt chaque payeur avec le code de son groupe."; $('v-codebox').hidden = false; }
+  else if (myPay && myPay.tag) { $('v-codelabel').textContent = 'Code de votre groupe (' + myPay.nom + ')'; $('v-code').textContent = prettyGroup(groupCode(myPay)); $('v-codehelp').textContent = 'Partagez-le avec les personnes de votre groupe.'; $('v-codebox').hidden = false; }
+  else $('v-codebox').hidden = true;
+  $('c-box').hidden = locked;
 
   // participants
   const P = payeurs();
   keepSel('p-rattache', P.length ? CHOIX + opts(P) : '<option value="">Aucun payeur : ajoutez-en un d\'abord</option>');
-  $('p-rattache-wrap').hidden = val('p-payeur') !== 'non';
+  const forced = null;
+  $('p-box').hidden = locked;
+  $('p-statut-wrap').hidden = !!forced;
+  $('p-rattache-wrap').hidden = forced ? true : val('p-payeur') !== 'non';
+  $('btnAddPerson').textContent = forced ? (person(getMe()) ? `Ajouter au groupe de ${forced.nom}` : `M'ajouter au groupe de ${forced.nom}`) : 'Ajouter';
+  $('p-info').innerHTML = !locked ? ''
+    : myPay ? `<div class="box small">Vous êtes dans le <b>groupe de ${esc(myPay.nom)}</b>. ${person(getMe()) ? '' : 'Choisissez votre nom dans « Je suis », en haut de l\'écran. '}Seul l'administrateur peut modifier les participants : si votre nom manque, demandez-lui de vous ajouter.</div>`
+    : '<p class="muted small">Seul l\'administrateur peut modifier les participants. Choisissez votre nom dans « Je suis ».</p>';
   const statusSel = m => `<select data-rattache="${m.id}"><option value="__payeur" ${m.payeur?'selected':''}>Personne payante</option>${!m.payeur && !person(m.rattache) ? '<option value="" selected>— sans groupe —</option>' : ''}${P.filter(x => x.id !== m.id).map(x => `<option value="${x.id}" ${m.rattache===x.id?'selected':''}>Rattachée à ${esc(x.nom)}</option>`).join('')}</select>`;
-  const pr = m => `<div class="pr"><input value="${esc(m.nom)}" data-rename="${m.id}">${statusSel(m)}<button class="x" data-delp="${m.id}" title="Supprimer">✕</button></div>`;
-  $('tblPeople').innerHTML = S.people.length ? `<div class="people">${P.map(pay => { const mem = S.people.filter(p => groupOf(p) === pay.id); return `<div class="grp"><h4>Groupe ${esc(pay.nom)} <span class="muted small">(${mem.length} pers.)</span></h4>${mem.map(pr).join('')}</div>`; }).join('')}${C.orphans.length ? `<div class="grp"><h4 class="neg">Sans groupe</h4>${C.orphans.map(pr).join('')}</div>` : ''}</div>`
+  const pr = m => admin || !hasAdmin()
+    ? `<div class="pr"><input value="${esc(m.nom)}" data-rename="${m.id}">${statusSel(m)}<button class="x" data-delp="${m.id}" title="Supprimer">✕</button></div>`
+    : `<div class="it" style="margin-bottom:6px"><div class="t"><b>${esc(m.nom)}${m.id === getMe() ? ' (moi)' : ''}</b><span>${m.payeur ? 'Personne payante' : 'Rattachée à ' + esc(pname(m.rattache))}</span></div></div>`;
+  const grpHead = pay => {
+    const canInvite = (admin || !hasAdmin() || (myPay && myPay.id === pay.id)) && pay.tag;
+    return canInvite ? `<div class="row" style="margin:4px 0 8px;justify-content:space-between;align-items:center"><span class="small">Code du groupe : <b style="font-family:ui-monospace,monospace">${prettyGroup(groupCode(pay))}</b></span><button class="b small" data-invite="${pay.id}">Inviter ${esc(pay.nom)}</button></div>` : '';
+  };
+  $('tblPeople').innerHTML = S.people.length ? `<div class="people">${P.map(pay => { const mem = S.people.filter(p => groupOf(p) === pay.id); return `<div class="grp"><h4>Groupe ${esc(pay.nom)} <span class="muted small">(${mem.length} pers.)</span></h4>${grpHead(pay)}${mem.map(pr).join('')}</div>`; }).join('')}${C.orphans.length ? `<div class="grp"><h4 class="neg">Sans groupe</h4>${C.orphans.map(pr).join('')}</div>` : ''}</div>`
     : '<div class="warn"><b>Aucun participant pour l\'instant.</b><br>1. Tapez un prénom, choisissez « Personne payante » puis touchez Ajouter.<br>2. Ajoutez ensuite les autres en choisissant « Rattachée à une personne payante » puis le nom du payeur.</div>';
 
   // caisse
@@ -303,8 +366,8 @@ function renderAll(){
   keepSel('a-person', CHOIX + opts(S.people));
   $('c-montant').placeholder = S.trip.cotisation || '';
   const byDate = (a,b) => (a.date||'').localeCompare(b.date||'') || (a.created||0) - (b.created||0);
-  $('tblCotis').innerHTML = list([...S.cotisations].sort(byDate).map(c => item(esc(pname(c.payeur)), fmtDate(c.date), money(c.montant), `data-del="${c.id}"`)), 'Aucune cotisation.');
-  $('tblAvances').innerHTML = list([...S.avances].sort(byDate).map(a => item(esc(pname(a.person)), `${a.sens==='in'?'Versement à la caisse':'Retrait de la caisse'} · ${fmtDate(a.date)}${a.note ? ' · ' + esc(a.note) : ''}`, money(a.montant), `data-del="${a.id}"`)), 'Aucune avance ni retrait.');
+  $('tblCotis').innerHTML = list([...S.cotisations].sort(byDate).map(c => item(esc(pname(c.payeur)), fmtDate(c.date), money(c.montant), locked ? '' : `data-del="${c.id}"`)), 'Aucune cotisation.');
+  $('tblAvances').innerHTML = list([...S.avances].sort(byDate).map(a => item(esc(pname(a.person)), `${a.sens==='in'?'Versement à la caisse':'Retrait de la caisse'} · ${fmtDate(a.date)}${a.note ? ' · ' + esc(a.note) : ''}`, money(a.montant), locked && a.person !== getMe() ? '' : `data-del="${a.id}"`)), 'Aucune avance ni retrait.');
 
   // dépenses
   keepSel('d-feuille', `<option value="__all">Toutes les feuilles</option>` + opts(S.people), me || '__all');
@@ -346,7 +409,7 @@ function renderDepenses(){
   const L = S.depenses.filter(d => f === '__all' || d.feuille === f).sort((a,b) => (b.date||'').localeCompare(a.date||'') || (b.created||0) - (a.created||0));
   const tot = L.reduce((a,d) => a + d.montant, 0);
   $('tblDep').innerHTML = L.length
-    ? list(L.map(d => item(esc(d.desc), `${fmtDate(d.date)} · ${esc(d.cat)} · ${d.paye==='caisse' ? 'Caisse' : 'Poche de ' + esc(pname(d.paye))}${f==='__all' ? ' · feuille de ' + esc(pname(d.feuille)) : ''}`, money(d.montant), `data-del="${d.id}"`)), '') + `<div class="list"><div class="tot">Total : ${money(tot)}</div></div>`
+    ? list(L.map(d => item(esc(d.desc), `${fmtDate(d.date)} · ${esc(d.cat)} · ${d.paye==='caisse' ? 'Caisse' : 'Poche de ' + esc(pname(d.paye))}${f==='__all' ? ' · feuille de ' + esc(pname(d.feuille)) : ''}`, money(d.montant), hasAdmin() && !isAdmin() && d.feuille !== getMe() ? '' : `data-del="${d.id}"`)), '') + `<div class="list"><div class="tot">Total : ${money(tot)}</div></div>`
     : `<p class="muted small">${f==='__all' ? (S.people.length ? "Aucune dépense. Choisissez votre feuille pour en ajouter." : "Ajoutez d'abord les participants.") : 'Aucune dépense sur cette feuille.'}</p>`;
 }
 
@@ -473,5 +536,6 @@ const qc = normCode(new URLSearchParams(location.search).get('v'));
 if (qc.length >= 10) {
   let ok = true;
   try { ok = await withTimeout(store.exists(qc), 20000); } catch(e) {}
-  if (ok) openTrip(qc); else { showHome(); toast("Ce voyage n'existe pas."); }
+  const qg = normCode(new URLSearchParams(location.search).get('g')).slice(0, 2);
+  if (ok) openTrip(qc, qg); else { showHome(); toast("Ce voyage n'existe pas."); }
 } else showHome();

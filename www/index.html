@@ -96,7 +96,7 @@
 <section class="tab" id="t-caisse">
   <div class="kpis" id="caisseKpis"></div>
   <h3>Cotisations des personnes payantes</h3>
-  <div class="box">
+  <div class="box" id="c-box">
     <div class="grid">
       <label>Personne payante<select id="c-payeur"></select></label>
       <label>Montant<input id="c-montant" type="number" inputmode="decimal" step="0.01" min="0"></label>
@@ -125,11 +125,12 @@
 </section>
 
 <section class="tab" id="t-participants">
+  <div id="p-info"></div>
   <p class="muted small">Chaque participant est rattaché à une personne payante. Un groupe = la personne payante + ses rattachés.</p>
-  <div class="box">
+  <div class="box" id="p-box">
     <div class="grid">
       <label class="span2">Nom<input id="p-nom" placeholder="Prénom"></label>
-      <label>Statut<select id="p-payeur"><option value="" selected>— Faites votre choix —</option><option value="oui">Personne payante</option><option value="non">Rattachée à une personne payante</option></select></label>
+      <label id="p-statut-wrap">Statut<select id="p-payeur"><option value="" selected>— Faites votre choix —</option><option value="oui">Personne payante</option><option value="non">Rattachée à une personne payante</option></select></label>
       <label id="p-rattache-wrap" hidden>Rattachée à<select id="p-rattache"></select></label>
     </div>
     <button class="b" id="btnAddPerson">Ajouter</button>
@@ -138,6 +139,7 @@
 </section>
 
 <section class="tab" id="t-voyage">
+  <div id="v-admin"></div>
   <div class="grid">
     <label class="span2">Nom du voyage<input id="v-nom"></label>
     <label>Départ<input id="v-debut" type="date"></label>
@@ -147,10 +149,10 @@
     <label class="span2">Destination (ville ou région)<input id="v-dest" placeholder="Agadir"></label>
     <label class="span2">Trajet / itinéraire<textarea id="v-trajet" placeholder="Casablanca → Marrakech → Essaouira"></textarea></label>
   </div>
-  <div class="box">
-    <div class="muted small">Code du voyage</div>
+  <div class="box" id="v-codebox">
+    <div class="muted small" id="v-codelabel">Code du voyage</div>
     <div class="code" id="v-code"></div>
-    <p class="muted small">Toute personne qui a ce code ou le lien d'invitation peut voir et saisir les dépenses du voyage.</p>
+    <p class="muted small" id="v-codehelp"></p>
   </div>
   <h3>Comment le calcul fonctionne</h3>
   <ol class="small">
