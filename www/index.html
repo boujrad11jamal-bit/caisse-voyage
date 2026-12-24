@@ -38,6 +38,8 @@
     </div>
 
     <div id="recent"></div>
+    <h3>Guide de la destination</h3>
+    <button class="s full" id="btnGuide" style="margin-top:0">🧭 Hôtels, transport, food, shopping, à ne pas rater…</button>
     <div id="installHint" class="box muted" hidden></div>
     <p class="muted small" id="dbStatus"></p>
   </div>
@@ -166,6 +168,7 @@
   <div class="box">
     <div class="grid">
       <label class="span2">Où chercher ?<select id="s-lieu"><option value="near">📍 Près de moi</option><option value="dest">Dans la destination du voyage</option></select></label>
+      <label class="span2" id="s-ville-wrap" hidden>Ville ou région<input id="s-ville" placeholder="Ex. Agadir"></label>
       <label class="span2">Thème<select id="s-cat">
         <option value="">— Faites votre choix —</option>
         <option value="heb">1. Hébergement</option>

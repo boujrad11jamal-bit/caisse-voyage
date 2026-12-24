@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '14';
+const VERSION = '15';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['services','Services']];
@@ -143,7 +143,22 @@ $('btnJoin').onclick = () => busy($('btnJoin'), 'Recherche…', async () => {
 });
 
 /* ---------- ouverture d'un voyage ---------- */
+function setGuideMode(on){
+  $('nav').hidden = on; $('btnShare').hidden = on; $('meBar').hidden = on;
+}
+$('btnGuide').onclick = () => {
+  if (unsub) { unsub(); unsub = null; }
+  code = null; S = null;
+  setGuideMode(true);
+  $('home').hidden = true; $('app').hidden = false;
+  $('hTitle').textContent = 'Guide de la destination'; $('hSub').textContent = '';
+  document.querySelectorAll('section.tab').forEach(x => x.classList.toggle('on', x.id === 't-services'));
+  if (!$('s-lieu').value) $('s-lieu').value = 'near';
+  if ($('s-lieu').value === 'near') askGeo();
+  renderServices();
+};
 function openTrip(c){
+  setGuideMode(false);
   if (unsub) unsub();
   code = c; S = null;
   if (!NATIVE) history.replaceState(null, '', '?v=' + c);
@@ -352,7 +367,8 @@ function renderDbStatus(){
 let geo = null; // {lat, lng}
 const enc = encodeURIComponent;
 function destination(){
-  const t = S?.trip || {};
+  if (!S) return val('s-ville');
+  const t = S.trip || {};
   if ((t.destination || '').trim()) return t.destination.trim();
   const parts = String(t.trajet || '').split(/→|->|-|,|\n/).map(x => x.trim()).filter(Boolean);
   return parts.length > 1 ? parts[Math.floor(parts.length / 2)] : (parts[0] || String(t.nom || '').trim());
@@ -415,12 +431,12 @@ function serviceLinks(cat, near, dest){
   return L[cat] || [];
 }
 function renderServices(){
-  if (!S) return;
   const lieu = $('s-lieu').value, cat = $('s-cat').value, dest = destination();
   const near = lieu === 'near';
+  $('s-ville-wrap').hidden = !!S || near;
   $('s-where').innerHTML = near
     ? (geo ? '📍 Position trouvée : les résultats sont autour de vous.' : 'Autorisez la localisation pour des résultats autour de vous. Sinon, les cartes utilisent « près de moi ».')
-    : (dest ? `Destination : <b>${esc(dest)}</b>` : "⚠ Indiquez la destination dans l'onglet Voyage.");
+    : (dest ? `Destination : <b>${esc(dest)}</b>` : (S ? "⚠ Indiquez la destination dans l'onglet Voyage." : '⚠ Tapez la ville ci-dessus.'));
   if (!cat) { $('s-pick').hidden = true; return; }
   const L = serviceLinks(cat, near, dest);
   // Ne reconstruit la liste que si son contenu change : sur iPhone, remplacer les options
@@ -437,6 +453,7 @@ function renderServices(){
 }
 function updateOpen(){ const u = $('s-site').value; $('s-open').hidden = !u; if (u) $('s-open').href = u; }
 $('s-site').onchange = updateOpen;
+$('s-ville').addEventListener('input', () => renderServices());
 function askGeo(){
   if (!navigator.geolocation || geo) return renderServices();
   navigator.geolocation.getCurrentPosition(p => { geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }; renderServices(); }, () => renderServices(), { timeout: 10000, maximumAge: 600000 });
