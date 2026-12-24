@@ -39,7 +39,7 @@ header { position:sticky; top:0; z-index:5; background:var(--card); border-botto
 .sub { color:var(--muted); font-size:12px; }
 .me { font-size:13px; color:var(--muted); margin-top:6px; }
 .me select { width:auto; padding:4px 8px; font-size:14px; display:inline-block; }
-nav { display:flex; gap:6px; overflow-x:auto; padding:10px 14px; background:var(--bg); }
+nav { display:flex; flex-wrap:wrap; gap:6px; padding:10px 14px; background:var(--bg); }
 nav button { flex:none; border:1px solid var(--line); background:#fff; padding:8px 14px; border-radius:99px; font-size:14px; color:var(--ink); cursor:pointer; }
 nav button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
 main { padding:0 14px 40px; max-width:1100px; margin:0 auto; }
