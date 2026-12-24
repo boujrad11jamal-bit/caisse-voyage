@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '12';
+const VERSION = '13';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['services','Services']];
@@ -423,10 +423,15 @@ function renderServices(){
     : (dest ? `Destination : <b>${esc(dest)}</b>` : "⚠ Indiquez la destination dans l'onglet Voyage.");
   if (!cat) { $('s-pick').hidden = true; return; }
   const L = serviceLinks(cat, near, dest);
-  const prev = $('s-site').selectedIndex > 0 ? $('s-site').options[$('s-site').selectedIndex].text : '';
-  $('s-site').innerHTML = CHOIX + L.map(([t, u]) => `<option value="${esc(u)}">${esc(t)}</option>`).join('');
-  const again = [...$('s-site').options].find(o => o.text === prev);
-  if (again) again.selected = true;
+  // Ne reconstruit la liste que si son contenu change : sur iPhone, remplacer les options
+  // pendant que la liste est ouverte la referme et perd le choix.
+  const html = CHOIX + L.map(([t, u]) => `<option value="${esc(u)}">${esc(t)}</option>`).join('');
+  if ($('s-site').dataset.sig !== html) {
+    const prev = $('s-site').selectedIndex > 0 ? $('s-site').options[$('s-site').selectedIndex].text : '';
+    $('s-site').innerHTML = html; $('s-site').dataset.sig = html;
+    const again = [...$('s-site').options].find(o => o.text === prev);
+    if (again) again.selected = true;
+  }
   $('s-pick').hidden = false;
   updateOpen();
 }
@@ -437,7 +442,9 @@ function askGeo(){
   navigator.geolocation.getCurrentPosition(p => { geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }; renderServices(); }, () => renderServices(), { timeout: 10000, maximumAge: 600000 });
 }
 $('s-lieu').onchange = () => { if ($('s-lieu').value === 'near') askGeo(); renderServices(); };
-$('s-cat').onchange = () => { $('s-site').selectedIndex = 0; if ($('s-lieu').value === 'near') askGeo(); renderServices(); };
+// Demande la position dès l'ouverture de l'onglet Services, avant que l'on ouvre les listes.
+$('nav').addEventListener('click', e => { if (e.target.closest('[data-tab=services]') && $('s-lieu').value === 'near') askGeo(); });
+$('s-cat').onchange = () => { $('s-site').selectedIndex = 0; renderServices(); };
 
 /* ---------- démarrage ---------- */
 ['c-date','a-date','d-date'].forEach(id => $(id).value = today());
