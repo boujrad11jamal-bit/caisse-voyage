@@ -162,21 +162,25 @@
 </section>
 
 <section class="tab" id="t-services">
+  <h3 style="margin-top:4px">Guide de la destination</h3>
   <div class="box">
     <div class="grid">
       <label class="span2">Où chercher ?<select id="s-lieu"><option value="near">📍 Près de moi</option><option value="dest">Dans la destination du voyage</option></select></label>
-      <label class="span2">Service<select id="s-cat">
+      <label class="span2">Thème<select id="s-cat">
         <option value="">— Faites votre choix —</option>
-        <option value="heb">1. Hébergement (hôtels, Airbnb, villas)</option>
-        <option value="tra">2. Transport (vols, location de voiture, train, bus)</option>
-        <option value="food">3. Food (restaurants, snacks, supermarchés)</option>
-        <option value="shop">4. Shopping (souks, centres commerciaux)</option>
-        <option value="must">5. À ne pas rater (sites, monuments, spectacles, événements)</option>
+        <option value="heb">1. Hébergement</option>
+        <option value="tra">2. Transport</option>
+        <option value="food">3. Food</option>
+        <option value="shop">4. Shopping</option>
+        <option value="must">5. À ne pas rater</option>
       </select></label>
     </div>
     <p class="muted small" id="s-where"></p>
   </div>
-  <div id="s-links"></div>
+  <div class="box" id="s-pick" hidden>
+    <label>Site ou lieu<select id="s-site"></select></label>
+    <a class="b full" id="s-open" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" hidden>Ouvrir le site ↗</a>
+  </div>
 </section>
 </main>
 </div>

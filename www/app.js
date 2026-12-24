@@ -1,7 +1,7 @@
 import { makeStore } from './store.js';
 
 const $ = id => document.getElementById(id);
-const VERSION = '10';
+const VERSION = '11';
 const PUBLIC_URL = 'https://boujrad11jamal-bit.github.io/caisse-voyage/';
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const TABS = [['voyage','Voyage'],['participants','Participants'],['depenses','Dépenses'],['bilan','Bilan'],['caisse','Caisse'],['services','Services']];
@@ -355,7 +355,7 @@ function destination(){
   const t = S?.trip || {};
   if ((t.destination || '').trim()) return t.destination.trim();
   const parts = String(t.trajet || '').split(/→|->|-|,|\n/).map(x => x.trim()).filter(Boolean);
-  return parts.length > 1 ? parts[Math.floor(parts.length / 2)] : (parts[0] || '');
+  return parts.length > 1 ? parts[Math.floor(parts.length / 2)] : (parts[0] || String(t.nom || '').trim());
 }
 // Recherche Google Maps : autour de la position GPS, ou dans la destination.
 function maps(q, near, dest){
@@ -421,16 +421,23 @@ function renderServices(){
   $('s-where').innerHTML = near
     ? (geo ? '📍 Position trouvée : les résultats sont autour de vous.' : 'Autorisez la localisation pour des résultats autour de vous. Sinon, les cartes utilisent « près de moi ».')
     : (dest ? `Destination : <b>${esc(dest)}</b>` : "⚠ Indiquez la destination dans l'onglet Voyage.");
-  if (!cat) { $('s-links').innerHTML = '<p class="muted small">Choisissez un service pour voir les sites utiles.</p>'; return; }
+  if (!cat) { $('s-pick').hidden = true; return; }
   const L = serviceLinks(cat, near, dest);
-  $('s-links').innerHTML = `<div class="list">${L.map(([t, u]) => `<a class="it" href="${esc(u)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><div class="t"><b>${esc(t)}</b><span>${esc(new URL(u).hostname.replace(/^www\./, ''))}</span></div><div class="m">↗</div></a>`).join('')}</div>`;
+  const prev = $('s-site').selectedIndex > 0 ? $('s-site').options[$('s-site').selectedIndex].text : '';
+  $('s-site').innerHTML = CHOIX + L.map(([t, u]) => `<option value="${esc(u)}">${esc(t)}</option>`).join('');
+  const again = [...$('s-site').options].find(o => o.text === prev);
+  if (again) again.selected = true;
+  $('s-pick').hidden = false;
+  updateOpen();
 }
+function updateOpen(){ const u = $('s-site').value; $('s-open').hidden = !u; if (u) $('s-open').href = u; }
+$('s-site').onchange = updateOpen;
 function askGeo(){
   if (!navigator.geolocation || geo) return renderServices();
   navigator.geolocation.getCurrentPosition(p => { geo = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }; renderServices(); }, () => renderServices(), { timeout: 10000, maximumAge: 600000 });
 }
 $('s-lieu').onchange = () => { if ($('s-lieu').value === 'near') askGeo(); renderServices(); };
-$('s-cat').onchange = () => { if ($('s-lieu').value === 'near') askGeo(); renderServices(); };
+$('s-cat').onchange = () => { $('s-site').selectedIndex = 0; if ($('s-lieu').value === 'near') askGeo(); renderServices(); };
 
 /* ---------- démarrage ---------- */
 ['c-date','a-date','d-date'].forEach(id => $(id).value = today());
